@@ -1,0 +1,4 @@
+# Outil privé du groupe Sonate : rien à explorer.
+# Le vrai verrou est l'en-tête X-Robots-Tag: noindex (vercel.json).
+User-agent: *
+Disallow: /
