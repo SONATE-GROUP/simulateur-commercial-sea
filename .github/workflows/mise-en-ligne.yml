@@ -168,6 +168,56 @@ jobs:
           PROD_AUTO: ${{ vars.MISE_EN_LIGNE_PROD_AUTO }}
         run: node scripts/trier.mjs
 
+  annonce:
+    # L'ANNONCE « EN PRODUCTION » (08/12/2026) : un déploiement Vercel vert sur `main` = la
+    # production de l'outil. `annoncer.mjs` attend que TOUS les déploiements du commit soient verts
+    # (le dernier à finir annonce), puis prévient chaque PR source et le journal du dépôt, une fois
+    # par commit. Pas de session.
+    if: >-
+      github.event_name == 'status'
+      && github.event.state == 'success'
+      && (github.event.context == 'Vercel' || startsWith(github.event.context, 'Vercel '))
+      && contains(github.event.branches.*.name, 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Jeton d'annonce
+        id: jeton-annonce
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MISE_EN_LIGNE_APP_ID }}
+          private-key: ${{ secrets.MISE_EN_LIGNE_APP_KEY }}
+          owner: SONATE-GROUP
+          repositories: simulateur-commercial-sea
+          permission-issues: write
+          permission-pull-requests: write
+          permission-contents: read
+          permission-statuses: read
+
+      - name: Jeton de lecture du dépôt de l'agent
+        id: jeton-central
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MISE_EN_LIGNE_APP_ID }}
+          private-key: ${{ secrets.MISE_EN_LIGNE_APP_KEY }}
+          owner: SONATE-GROUP
+          repositories: mise-en-ligne
+          permission-contents: read
+
+      - uses: actions/checkout@v5
+        with:
+          repository: SONATE-GROUP/mise-en-ligne
+          ref: main
+          token: ${{ steps.jeton-central.outputs.token }}
+          persist-credentials: false
+
+      - name: Annoncer la production
+        env:
+          GITHUB_TOKEN_ANNONCE: ${{ steps.jeton-annonce.outputs.token }}
+          DEPOT: simulateur-commercial-sea
+          SHA: ${{ github.event.sha }}
+        run: node scripts/annoncer.mjs
+
   alerte:
     # Un déploiement Vercel en échec sur une branche de déploiement (`dev`, `staging`, `main`).
     if: >-
