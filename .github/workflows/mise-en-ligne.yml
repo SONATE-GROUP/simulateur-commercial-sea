@@ -132,11 +132,16 @@ jobs:
           TRI: ${{ vars.MISE_EN_LIGNE_TRI }}
           TRAIN: ${{ vars.MISE_EN_LIGNE_TRAIN }}
           C: ${{ vars.MISE_EN_LIGNE_C }}
+          # Montée rapide et production automatique (08/12/2026) : `rapide` retire la session de
+          # `dev` → `staging` (sortie `mecanique=true`) ; `oui` laisse le script merger `staging` →
+          # `main` (production Vercel) sur verdict favorable, sans rien sous `supabase/`.
+          MONTEE: ${{ vars.MISE_EN_LIGNE_MONTEE }}
+          PROD_AUTO: ${{ vars.MISE_EN_LIGNE_PROD_AUTO }}
         run: node scripts/declencher.mjs
 
       - name: Jeton de merge (tri)
         id: jeton-merge
-        if: steps.session.outputs.verdict != ''
+        if: steps.session.outputs.verdict != '' || steps.session.outputs.mecanique == 'true'
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ secrets.MISE_EN_LIGNE_APP_ID }}
@@ -150,7 +155,7 @@ jobs:
           permission-statuses: read
 
       - name: Trier (merge vers dev, classe C ou montée si tout concorde)
-        if: steps.session.outputs.verdict != ''
+        if: steps.session.outputs.verdict != '' || steps.session.outputs.mecanique == 'true'
         env:
           GITHUB_TOKEN_MERGE: ${{ steps.jeton-merge.outputs.token }}
           DEPOT: simulateur-commercial-sea
@@ -159,6 +164,8 @@ jobs:
           TRI: ${{ vars.MISE_EN_LIGNE_TRI }}
           TRAIN: ${{ vars.MISE_EN_LIGNE_TRAIN }}
           C: ${{ vars.MISE_EN_LIGNE_C }}
+          MONTEE: ${{ vars.MISE_EN_LIGNE_MONTEE }}
+          PROD_AUTO: ${{ vars.MISE_EN_LIGNE_PROD_AUTO }}
         run: node scripts/trier.mjs
 
   alerte:
