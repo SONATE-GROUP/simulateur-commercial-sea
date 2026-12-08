@@ -17,6 +17,9 @@ on:
   schedule:
     - cron: "0 12,18 * * 1-5"
   workflow_dispatch:
+  # MONTÉE RAPIDE (décision d'Emmanuel du 08/12/2026) : le train part aussi à la fin d'un
+  # déploiement Vercel réussi de `dev` ou `staging`, plus seulement à heure fixe. Lu sur `main`.
+  status:
 
 permissions: {}
 
@@ -26,7 +29,12 @@ concurrency:
 
 jobs:
   train:
-    if: vars.MISE_EN_LIGNE_TRAIN == 'staging' || vars.MISE_EN_LIGNE_TRAIN == 'main'
+    if: >-
+      (vars.MISE_EN_LIGNE_TRAIN == 'staging' || vars.MISE_EN_LIGNE_TRAIN == 'main')
+      && (github.event_name != 'status'
+          || (github.event.state == 'success'
+              && (github.event.context == 'Vercel' || startsWith(github.event.context, 'Vercel '))
+              && (contains(github.event.branches.*.name, 'dev') || contains(github.event.branches.*.name, 'staging'))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -67,4 +75,5 @@ jobs:
           GITHUB_TOKEN_TRAIN: ${{ steps.jeton-train.outputs.token }}
           DEPOT: simulateur-commercial-sea
           TRAIN: ${{ vars.MISE_EN_LIGNE_TRAIN }}
+          MONTEE: ${{ vars.MISE_EN_LIGNE_MONTEE }}
         run: node scripts/train.mjs
