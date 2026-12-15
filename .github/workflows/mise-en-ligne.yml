@@ -13,9 +13,11 @@ name: Mise en ligne
 # - La CLASSE C (variable `MISE_EN_LIGNE_C`) : une PR de classe C prête est annoncée au
 #   journal (`file`) ; approuvée par Emmanuel (revue « Approve ») sur son dernier commit, elle
 #   est mergée vers `dev` par le script (`approbation`).
-# - Le TRAIN (`train.yml`) ouvre `dev` → `staging` et `staging` → `main` ; jugées ici. Une
-#   montée vers `staging` est mergée par le script ; une montée vers `main` JAMAIS (Vercel
-#   publie `main` : c'est la production), Emmanuel est prévenu au journal quand elle est prête.
+# - Le TRAIN (`train.yml`) ouvre `dev` → `staging` et `staging` → `main` ; mergées ici par le
+#   script (décisions d'Emmanuel du 08/12/2026). Vers `staging` : contrôles verts, sans session si
+#   `MISE_EN_LIGNE_MONTEE` = `rapide`. Vers `main`, que Vercel publie (la PRODUCTION) : seulement
+#   si `MISE_EN_LIGNE_PROD_AUTO` = `oui`, sur verdict favorable de l'agent, contrôles verts et
+#   rien sous `supabase/` ; sinon Emmanuel est prévenu au journal et merge lui-même.
 # - L'ALERTE : un déploiement Vercel en échec sur `dev`, `staging` ou `main` est écrit au
 #   journal du dépôt (issue « Journal de mise en ligne », créée au premier besoin).
 #
@@ -25,7 +27,7 @@ name: Mise en ligne
 # exécuté ici : seul le dépôt de l'agent est cloné.
 #
 # Couper : variables `MISE_EN_LIGNE_TRI` / `MISE_EN_LIGNE_TRAIN` / `MISE_EN_LIGNE_C` à `off`, ou désactiver ce
-# workflow (onglet Actions).
+# workflow (onglet Actions). Reprendre la main sur la seule production : `MISE_EN_LIGNE_PROD_AUTO` à `off`.
 
 on:
   pull_request_target:
