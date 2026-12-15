@@ -3,19 +3,22 @@ name: Train de montée
 # Le TRAIN de l'agent de mise en ligne sur un OUTIL (décisions d'Emmanuel du 26/10). À heure
 # fixe, ou à la main, `train.mjs` (dépôt SONATE-GROUP/mise-en-ligne) ouvre `staging` → `main`
 # (si la variable vaut `main`) puis `dev` → `staging`, quand la tête est verte sur Vercel. Il ne
-# merge RIEN : le workflow « Mise en ligne » juge chaque PR à la fin de ses contrôles ; une
-# montée vers `staging` est mergée par le script, une montée vers `main` JAMAIS (c'est la
-# production de l'outil) : Emmanuel est prévenu au journal quand elle est prête.
+# merge RIEN lui-même : le workflow « Mise en ligne » s'en charge à la fin des contrôles de
+# chaque PR, pour `staging` ET pour `main` (donc la PRODUCTION) quand la production automatique
+# est allumée (`MISE_EN_LIGNE_PROD_AUTO` = `oui`, décision d'Emmanuel du 08/12/2026). Éteinte, une
+# montée vers `main` attend Emmanuel, prévenu au journal.
 #
-# Variable `MISE_EN_LIGNE_TRAIN` : `staging` (`dev` → `staging`), `main` (aussi ouvrir et
-# notifier `staging` → `main`) ; toute autre valeur, ou son absence, le coupe.
+# Variable `MISE_EN_LIGNE_TRAIN` : `staging` (`dev` → `staging`), `main` (aussi ouvrir
+# `staging` → `main`) ; toute autre valeur, ou son absence, le coupe.
 #
 # ⚠️ Un `schedule` ne tourne que depuis `main` : ce fichier n'agit qu'une fois mergé sur `main`.
-# Heures en UTC : 12 h et 18 h, soit 13 h et 19 h à Paris en hiver.
+# Heures en UTC : 12 h 23 et 18 h 23, soit 13 h 23 et 19 h 23 à Paris en hiver.
+# Minute décalée exprès : à l'heure pile, GitHub retardait le passage de plusieurs heures ou le
+# perdait (celui de midi n'a plus tourné du 29/10 au 13/11).
 
 on:
   schedule:
-    - cron: "0 12,18 * * 1-5"
+    - cron: "23 12,18 * * 1-5"
   workflow_dispatch:
   # MONTÉE RAPIDE (décision d'Emmanuel du 08/12/2026) : le train part aussi à la fin d'un
   # déploiement Vercel réussi de `dev` ou `staging`, plus seulement à heure fixe. Lu sur `main`.

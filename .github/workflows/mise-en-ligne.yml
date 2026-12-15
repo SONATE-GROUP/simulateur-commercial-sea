@@ -13,9 +13,11 @@ name: Mise en ligne
 # - La CLASSE C (variable `MISE_EN_LIGNE_C`) : une PR de classe C prête est annoncée au
 #   journal (`file`) ; approuvée par Emmanuel (revue « Approve ») sur son dernier commit, elle
 #   est mergée vers `dev` par le script (`approbation`).
-# - Le TRAIN (`train.yml`) ouvre `dev` → `staging` et `staging` → `main` ; jugées ici. Une
-#   montée vers `staging` est mergée par le script ; une montée vers `main` JAMAIS (Vercel
-#   publie `main` : c'est la production), Emmanuel est prévenu au journal quand elle est prête.
+# - Le TRAIN (`train.yml`) ouvre `dev` → `staging` et `staging` → `main` ; mergées ici par le
+#   script (décisions d'Emmanuel du 08/12/2026). Vers `staging` : contrôles verts, sans session si
+#   `MISE_EN_LIGNE_MONTEE` = `rapide`. Vers `main`, que Vercel publie (la PRODUCTION) : seulement
+#   si `MISE_EN_LIGNE_PROD_AUTO` = `oui`, sur verdict favorable de l'agent, contrôles verts et
+#   rien sous `supabase/` ; sinon Emmanuel est prévenu au journal et merge lui-même.
 # - L'ALERTE : un déploiement Vercel en échec sur `dev`, `staging` ou `main` est écrit au
 #   journal du dépôt (issue « Journal de mise en ligne », créée au premier besoin).
 #
@@ -25,7 +27,7 @@ name: Mise en ligne
 # exécuté ici : seul le dépôt de l'agent est cloné.
 #
 # Couper : variables `MISE_EN_LIGNE_TRI` / `MISE_EN_LIGNE_TRAIN` / `MISE_EN_LIGNE_C` à `off`, ou désactiver ce
-# workflow (onglet Actions).
+# workflow (onglet Actions). Reprendre la main sur la seule production : `MISE_EN_LIGNE_PROD_AUTO` à `off`.
 
 on:
   pull_request_target:
@@ -167,6 +169,56 @@ jobs:
           MONTEE: ${{ vars.MISE_EN_LIGNE_MONTEE }}
           PROD_AUTO: ${{ vars.MISE_EN_LIGNE_PROD_AUTO }}
         run: node scripts/trier.mjs
+
+  annonce:
+    # L'ANNONCE « EN PRODUCTION » (08/12/2026) : un déploiement Vercel vert sur `main` = la
+    # production de l'outil. `annoncer.mjs` attend que TOUS les déploiements du commit soient verts
+    # (le dernier à finir annonce), puis prévient chaque PR source et le journal du dépôt, une fois
+    # par commit. Pas de session.
+    if: >-
+      github.event_name == 'status'
+      && github.event.state == 'success'
+      && (github.event.context == 'Vercel' || startsWith(github.event.context, 'Vercel '))
+      && contains(github.event.branches.*.name, 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Jeton d'annonce
+        id: jeton-annonce
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MISE_EN_LIGNE_APP_ID }}
+          private-key: ${{ secrets.MISE_EN_LIGNE_APP_KEY }}
+          owner: SONATE-GROUP
+          repositories: simulateur-commercial-sea
+          permission-issues: write
+          permission-pull-requests: write
+          permission-contents: read
+          permission-statuses: read
+
+      - name: Jeton de lecture du dépôt de l'agent
+        id: jeton-central
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MISE_EN_LIGNE_APP_ID }}
+          private-key: ${{ secrets.MISE_EN_LIGNE_APP_KEY }}
+          owner: SONATE-GROUP
+          repositories: mise-en-ligne
+          permission-contents: read
+
+      - uses: actions/checkout@v5
+        with:
+          repository: SONATE-GROUP/mise-en-ligne
+          ref: main
+          token: ${{ steps.jeton-central.outputs.token }}
+          persist-credentials: false
+
+      - name: Annoncer la production
+        env:
+          GITHUB_TOKEN_ANNONCE: ${{ steps.jeton-annonce.outputs.token }}
+          DEPOT: simulateur-commercial-sea
+          SHA: ${{ github.event.sha }}
+        run: node scripts/annoncer.mjs
 
   alerte:
     # Un déploiement Vercel en échec sur une branche de déploiement (`dev`, `staging`, `main`).
